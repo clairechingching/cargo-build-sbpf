@@ -99,8 +99,8 @@ pub(crate) fn print_versions() {
     }
 }
 
-/// Checks the nightly compiler version and returns the directory holding a
-/// compatible sbpf-linker.
+/// Checks the nightly compiler version and returns the path to a compatible
+/// sbpf-linker.
 pub(crate) fn check(
     working_dir: &Path,
 ) -> std::result::Result<PathBuf, String> {
@@ -124,9 +124,7 @@ pub(crate) fn check(
     if let Some(linker) =
         select_compatible_linker(linkers.iter().cloned(), &requirement)
     {
-        return linker.parent().map(Path::to_path_buf).ok_or_else(|| {
-            format!("{} has no parent directory", linker.display())
-        });
+        return Ok(linker);
     }
     if linkers.is_empty() {
         return Err(format!(

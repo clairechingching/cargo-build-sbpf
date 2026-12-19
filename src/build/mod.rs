@@ -133,8 +133,9 @@ pub fn build(options: &BuildOptions) -> Result<BuildOutput, BuildError> {
         env_flag("RUSTFLAGS")?.as_deref(),
         env_flag(TARGET_RUSTFLAGS)?.as_deref(),
     );
-    let linker_dir = setup::check(&working_dir)
+    let linker = setup::check(&working_dir)
         .map_err(BuildError::ToolchainUnavailable)?;
+    let linker = linker.to_str().context("sbpf-linker path is not UTF-8")?;
     let project_flags = builtins::project_rustflags(
         &working_dir,
         cargo_args,
@@ -184,7 +185,8 @@ pub fn build(options: &BuildOptions) -> Result<BuildOutput, BuildError> {
     }
 
     let mut rustflags = rustflags!(
-        "linker=sbpf-linker",
+        // Rustup can reorder PATH before rustc runs, so pass the checked path.
+        format!("linker={linker}"),
         format!("link-arg=--export={SOLANA_COMPILER_BUILTINS_SYMBOLS}"),
         format!("link-arg=--llvm-args=-bpf-stack-size={stack_size}"),
         "link-arg=--llvm-args=--bpf-max-stores-per-memfunc=5",
@@ -217,11 +219,6 @@ pub fn build(options: &BuildOptions) -> Result<BuildOutput, BuildError> {
     }
 
     let mut command = cargo_command(&working_dir);
-    let mut paths = vec![linker_dir];
-    if let Some(path) = env::var_os("PATH") {
-        paths.extend(env::split_paths(&path));
-    }
-    command.env("PATH", env::join_paths(paths).context("invalid build PATH")?);
     command.arg("build");
     let profile = forwarded_profile(cargo_args);
     if !options.debug && profile.is_none() {
